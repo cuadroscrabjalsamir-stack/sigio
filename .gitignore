@@ -1,0 +1,27 @@
+# Backend (Maven)
+backend/target/
+
+# Portal Angular
+portal-web/node_modules/
+portal-web/dist/
+portal-web/.angular/
+
+# App Android / Gradle
+app-movil/.gradle/
+app-movil/build/
+app-movil/app/build/
+app-movil/.idea/
+app-movil/local.properties
+*.iml
+*.apk
+*.aab
+
+# Entorno y secretos
+.env
+infra/.env
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+.vscode/
+*.log

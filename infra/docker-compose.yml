@@ -1,0 +1,127 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: sigio-postgres
+    environment:
+      POSTGRES_DB: sigio
+      POSTGRES_USER: sigio
+      POSTGRES_PASSWORD: sigio
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - sigio_postgres_data:/var/lib/postgresql/data
+    networks:
+      - sigio-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sigio -d sigio"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  minio:
+    profiles: ["full"]
+    image: minio/minio:latest
+    container_name: sigio-minio
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    command: server /data --console-address ":9001"
+    volumes:
+      - sigio_minio_data:/data
+    networks:
+      - sigio-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  rabbitmq:
+    profiles: ["full"]
+    image: rabbitmq:3-management
+    container_name: sigio-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - sigio_rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - sigio-net
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mailhog:
+    profiles: ["full"]
+    image: mailhog/mailhog:latest
+    container_name: sigio-mailhog
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+    networks:
+      - sigio-net
+
+  backend:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    container_name: sigio-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/sigio
+      DB_USER: sigio
+      DB_PASSWORD: sigio
+      MAIL_HOST: mailhog
+      MAIL_PORT: 1025
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: guest
+      RABBITMQ_PASSWORD: guest
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+      MINIO_SECURE: "false"
+      JWT_SECRET: ${JWT_SECRET:-sigio-super-secret-key-change-in-production-min-32-chars}
+      SLA_JOB_INTERVAL_MS: 300000
+    ports:
+      - "8080:8080"
+    networks:
+      - sigio-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/api/v1/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  portal:
+    image: nginx:alpine
+    container_name: sigio-portal
+    depends_on:
+      - backend
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ../portal-web/dist/sigio/browser:/usr/share/nginx/html:ro
+    ports:
+      - "80:80"
+      - "443:443"
+    networks:
+      - sigio-net
+
+volumes:
+  sigio_postgres_data:
+  sigio_minio_data:
+  sigio_rabbitmq_data:
+
+networks:
+  sigio-net:
+    driver: bridge

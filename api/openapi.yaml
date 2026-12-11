@@ -1,0 +1,405 @@
+openapi: 3.0.3
+info:
+  title: SIGIO API REST
+  version: 1.0.0
+  description: API del Sistema Integrado de Gestion de Incidencias Operativas (SEDAPAL)
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Desarrollo local
+  - url: https://sedapal.gob.pe/sigio/api/v1
+    description: Produccion
+tags:
+  - name: Auth
+    description: Autenticacion y tokens JWT
+  - name: Incidencias
+    description: CU-01, CU-02, CU-10 - Registro, consulta y trazabilidad
+  - name: Ordenes
+    description: CU-03, CU-04, CU-05 - Asignacion, avance y cierre
+  - name: Cierres
+    description: CU-11 - Aprobacion de cierres
+  - name: Catalogos
+    description: CU-06, CU-07 - Zonas, cuadrillas, tecnicos, materiales, usuarios
+  - name: Reportes
+    description: CU-08 - Indicadores y exportacion
+  - name: Notificaciones
+    description: CU-09 - Notificaciones multicanal
+  - name: Dashboard
+    description: KPIs del panel operativo
+paths:
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Iniciar sesion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthRequest'
+      responses:
+        '200':
+          description: Token JWT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+  /incidencias:
+    post:
+      tags: [Incidencias]
+      summary: Registrar incidencia (CU-01)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegistrarIncidenciaRequest'
+      responses:
+        '200':
+          description: Incidencia creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IncidenciaDTO'
+    get:
+      tags: [Incidencias]
+      summary: Listar incidencias
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: estado
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Lista paginada
+  /incidencias/codigo/{ticket}:
+    get:
+      tags: [Incidencias]
+      summary: Consultar estado por ticket (CU-02)
+      parameters:
+        - name: ticket
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Incidencia encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IncidenciaDTO'
+  /incidencias/mias:
+    get:
+      tags: [Incidencias]
+      summary: Listar incidencias del ciudadano autenticado
+      description: Devuelve unicamente las incidencias reportadas por el ciudadano vinculado a la cuenta autenticada.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+        - name: size
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Lista paginada de incidencias propias
+  /incidencias/{id}/prioridad:
+    patch:
+      tags: [Incidencias]
+      summary: Actualizar prioridad
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: prioridad
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Actualizado
+  /ordenes/asignar:
+    post:
+      tags: [Ordenes]
+      summary: Asignar cuadrilla y generar OT (CU-03)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AsignarCuadrillaRequest'
+      responses:
+        '200':
+          description: Orden generada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrdenTrabajoDTO'
+  /ordenes/{id}/avance:
+    patch:
+      tags: [Ordenes]
+      summary: Registrar avance (CU-04)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegistroAvanceRequest'
+      responses:
+        '200':
+          description: Avance registrado
+  /ordenes/{id}/cerrar:
+    post:
+      tags: [Ordenes]
+      summary: Cerrar orden (CU-05)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CerrarOrdenRequest'
+      responses:
+        '200':
+          description: Acta de cierre generada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActaCierreDTO'
+  /cierres/pendientes:
+    get:
+      tags: [Cierres]
+      summary: Cierres pendientes de aprobacion (CU-11)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Lista de actas pendientes
+  /cierres/{ordenId}/aprobar:
+    post:
+      tags: [Cierres]
+      summary: Aprobar o rechazar cierre (CU-11)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: ordenId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AprobarCierreRequest'
+      responses:
+        '200':
+          description: Acta actualizada
+  /zonas:
+    get:
+      tags: [Catalogos]
+      summary: Listar zonas
+    post:
+      tags: [Catalogos]
+      summary: Crear zona (CU-07)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ZonaDTO'
+  /cuadrillas:
+    get:
+      tags: [Catalogos]
+      summary: Listar cuadrillas
+    post:
+      tags: [Catalogos]
+      summary: Crear cuadrilla (CU-06)
+      security: [{ bearerAuth: [] }]
+  /reportes/indicadores:
+    get:
+      tags: [Reportes]
+      summary: Indicadores de gestion (CU-08)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Lista de indicadores
+  /ciudadanos/me:
+    get:
+      tags: [Catalogos]
+      summary: Obtener el ciudadano vinculado a la cuenta autenticada
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Datos del ciudadano autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CiudadanoDTO'
+        '404':
+          description: La cuenta no esta vinculada a un ciudadano del padron
+  /dashboard/kpis:
+    get:
+      tags: [Dashboard]
+      summary: KPIs del panel operativo
+      security: [{ bearerAuth: [] }]
+  /notificaciones/pendientes:
+    get:
+      tags: [Notificaciones]
+      summary: Notificaciones pendientes (CU-09)
+      security: [{ bearerAuth: [] }]
+  /notificaciones/{id}/reintentar:
+    post:
+      tags: [Notificaciones]
+      summary: Reintentar notificacion
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    AuthRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string }
+        password: { type: string }
+    AuthResponse:
+      type: object
+      properties:
+        token: { type: string }
+        refreshToken: { type: string }
+        username: { type: string }
+        rol: { type: string }
+    RegistrarIncidenciaRequest:
+      type: object
+      required: [ciudadanoId, zonaId, tipo, descripcion]
+      properties:
+        ciudadanoId: { type: integer }
+        zonaId: { type: integer }
+        tipo: { type: string }
+        descripcion: { type: string }
+        latitud: { type: number }
+        longitud: { type: number }
+    IncidenciaDTO:
+      type: object
+      properties:
+        id: { type: integer }
+        codigoTicket: { type: string }
+        ciudadanoId: { type: integer }
+        zonaId: { type: integer }
+        tipo: { type: string }
+        descripcion: { type: string }
+        prioridad: { type: string }
+        estado: { type: string }
+        fechaRegistro: { type: string, format: date-time }
+        fechaLimiteSla: { type: string, format: date-time }
+    CiudadanoDTO:
+      type: object
+      properties:
+        id: { type: integer }
+        numDocumento: { type: string }
+        nombres: { type: string }
+        apellidos: { type: string }
+        telefono: { type: string }
+        email: { type: string }
+        direccion: { type: string }
+    AsignarCuadrillaRequest:
+      type: object
+      required: [incidenciaId, cuadrillaId]
+      properties:
+        incidenciaId: { type: integer }
+        cuadrillaId: { type: integer }
+    RegistroAvanceRequest:
+      type: object
+      required: [porcentajeAvance, actividadesEjecutadas, descripcionSolucion]
+      properties:
+        porcentajeAvance: { type: integer, minimum: 0, maximum: 100 }
+        actividadesEjecutadas: { type: string }
+        descripcionSolucion: { type: string }
+    CerrarOrdenRequest:
+      type: object
+      properties:
+        descripcionSolucion: { type: string }
+        firmaDigitalBase64: { type: string }
+        nombreFirmante: { type: string }
+        documentoFirmante: { type: string }
+        conformidad: { type: boolean }
+    OrdenTrabajoDTO:
+      type: object
+      properties:
+        id: { type: integer }
+        numeroOrden: { type: string }
+        incidenciaId: { type: integer }
+        cuadrillaId: { type: integer }
+        estado: { type: string }
+        porcentajeAvance: { type: integer }
+    ActaCierreDTO:
+      type: object
+      properties:
+        id: { type: integer }
+        ordenId: { type: integer }
+        estado: { type: string }
+        conformidad: { type: boolean }
+    AprobarCierreRequest:
+      type: object
+      required: [aprobada]
+      properties:
+        aprobada: { type: boolean }
+        observaciones: { type: string }
+    ZonaDTO:
+      type: object
+      properties:
+        codigo: { type: string }
+        nombre: { type: string }
+        sector: { type: string }
+        distrito: { type: string }
+    CuadrillaDTO:
+      type: object
+      properties:
+        codigo: { type: string }
+        nombre: { type: string }
+        turno: { type: string }
+        zonaId: { type: integer }
+        especialidad: { type: string }
+    IndicadorDTO:
+      type: object
+      properties:
+        metrica: { type: string }
+        valor: { type: number }
+        unidad: { type: string }
